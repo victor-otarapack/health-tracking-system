@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>健康减脂可视化仪表盘</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: linear-gradient(135deg, #0a0e27 0%, #10162f 30%, #0d1b2a 60%, #0a1628 100%);
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    color: #e0e6f0;
+    padding: 24px;
+  }
+  .dashboard {
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #4ade80, #22d3ee);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header-meta {
+    display: flex;
+    gap: 20px;
+    font-size: 13px;
+    color: #7c8db0;
+  }
+  .header-meta span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .header-meta .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .dot-active { background: #4ade80; box-shadow: 0 0 8px rgba(74,222,128,0.5); }
+  .dot-warning { background: #f59e0b; box-shadow: 0 0 8px rgba(245,158,11,0.5); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+  }
+  .card {
+    background: rgba(15, 23, 42, 0.7);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(74, 222, 128, 0.12);
+    border-radius: 16px;
+    padding: 20px;
+    transition: all 0.3s ease;
+  }
+  .card:hover {
+    border-color: rgba(74, 222, 128, 0.3);
+    box-shadow: 0 4px 24px rgba(74, 222, 128, 0.06);
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 14px;
+  }
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 4px;
+    height: 14px;
+    background: #4ade80;
+    border-radius: 2px;
+    margin-right: 8px;
+    vertical-align: middle;
+    margin-top: -2px;
+  }
+  .card.span-2 { grid-column: span 2; }
+  .card.span-3 { grid-column: span 3; }
+  .chart-container {
+    position: relative;
+    width: 100%;
+  }
+  .chart-container canvas { width: 100% !important; }
+
+  /* KPI cards row */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+  .kpi-card {
+    background: rgba(15, 23, 42, 0.7);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(74, 222, 128, 0.12);
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: 36px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #e2e8f0, #f1f5f9);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .kpi-unit { font-size: 14px; color: #64748b; margin-left: 4px; }
+  .kpi-sub {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+  .kpi-change {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .kpi-change.up { color: #f87171; }
+  .kpi-change.down { color: #4ade80; }
+
+  /* Health indicators */
+  .health-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .health-table th {
+    text-align: left;
+    font-size: 11px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(74,222,128,0.1);
+  }
+  .health-table td {
+    padding: 10px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(74,222,128,0.05);
+  }
+  .health-table tr:last-child td { border-bottom: none; }
+  .status-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .status-high { background: rgba(248,113,113,0.15); color: #f87171; }
+  .status-warn { background: rgba(245,158,11,0.15); color: #f59e0b; }
+  .status-ok { background: rgba(74,222,128,0.15); color: #4ade80; }
+
+  /* Exercise list */
+  .exercise-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(74,222,128,0.05);
+  }
+  .exercise-item:last-child { border-bottom: none; }
+  .exercise-name { font-size: 14px; font-weight: 500; }
+  .exercise-detail { font-size: 12px; color: #64748b; }
+  .exercise-kcal { font-size: 16px; font-weight: 600; color: #f59e0b; }
+
+  /* Meal pie legend */
+  .meal-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    justify-content: center;
+  }
+  .meal-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .meal-legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  /* Day selector */
+  .day-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .day-tab {
+    padding: 8px 20px;
+    border-radius: 20px;
+    border: 1px solid rgba(74,222,128,0.2);
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.3s;
+  }
+  .day-tab.active {
+    background: rgba(74,222,128,0.15);
+    border-color: #4ade80;
+    color: #4ade80;
+  }
+  .day-tab:hover { border-color: rgba(74,222,128,0.5); }
+
+  @media (max-width: 1024px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: 1fr; }
+    .card.span-2, .card.span-3 { grid-column: span 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="dashboard">
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <h1>健康减脂仪表盘</h1>
+      <div class="header-meta" style="margin-top:6px">
+        <span><span class="dot dot-active"></span> 减脂进行中 · 第2天</span>
+        <span>目标体重: 72kg</span>
+        <span>动态目标: 1845 kcal/天</span>
+      </div>
+    </div>
+    <div class="day-tabs">
+      <button class="day-tab" onclick="switchDay('0622')">6月22日</button>
+      <button class="day-tab active" onclick="switchDay('0623')">6月23日</button>
+    </div>
+  </div>
+
+  <!-- KPI Row -->
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">当前体重</div>
+      <div class="kpi-value">80.0<span class="kpi-unit">kg</span></div>
+      <div class="kpi-sub">体脂率 27.9%</div>
+      <div class="kpi-change down">目标 72.0kg → 差8.0kg</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">今日摄入</div>
+      <div class="kpi-value" id="kpi-intake">428<span class="kpi-unit">kcal</span></div>
+      <div class="kpi-sub">进行中</div>
+      <div class="kpi-change" style="color:#f59e0b">剩余 1417 kcal</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">今日运动</div>
+      <div class="kpi-value" id="kpi-exercise">144<span class="kpi-unit">kcal</span></div>
+      <div class="kpi-sub">晨跑 2km · 13分钟</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">累计缺口</div>
+      <div class="kpi-value" id="kpi-deficit">-1,926<span class="kpi-unit">kcal</span></div>
+      <div class="kpi-sub">2天累计</div>
+    </div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="grid">
+    <!-- Row 1: Weight trend + Nutrient gauges -->
+    <div class="card span-2">
+      <div class="card-title">体重趋势</div>
+      <div class="chart-container" style="height:260px">
+        <canvas id="weightChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">今日营养素达成率</div>
+      <div class="chart-container" style="height:260px">
+        <canvas id="nutrientGauge"></canvas>
+      </div>
+    </div>
+
+    <!-- Row 2: Calorie balance + Meal distribution + Exercise -->
+    <div class="card span-2">
+      <div class="card-title">热量平衡 · 每日摄入 vs 目标</div>
+      <div class="chart-container" style="height:280px">
+        <canvas id="calorieChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">各餐占比（6月22日）</div>
+      <div class="chart-container" style="height:240px">
+        <canvas id="mealChart"></canvas>
+      </div>
+      <div class="meal-legend" id="mealLegend"></div>
+    </div>
+
+    <!-- Row 3: Exercise + Health indicators -->
+    <div class="card">
+      <div class="card-title">运动消耗统计</div>
+      <div id="exerciseList"></div>
+    </div>
+
+    <div class="card span-2">
+      <div class="card-title">关键健康指标监控</div>
+      <table class="health-table">
+        <thead>
+          <tr>
+            <th>指标</th>
+            <th>当前值</th>
+            <th>目标值</th>
+            <th>参考范围</th>
+            <th>状态</th>
+            <th>建议</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>甘油三酯</td>
+            <td><strong>4.58</strong> mmol/L</td>
+            <td>&lt;1.70</td>
+            <td>0.56-1.70</td>
+            <td><span class="status-badge status-high">偏高</span></td>
+            <td>严格控糖、增加ω-3</td>
+          </tr>
+          <tr>
+            <td>总胆固醇</td>
+            <td><strong>5.66</strong> mmol/L</td>
+            <td>&lt;5.20</td>
+            <td>3.10-5.20</td>
+            <td><span class="status-badge status-warn">边缘偏高</span></td>
+            <td>减饱和脂肪、增纤维</td>
+          </tr>
+          <tr>
+            <td>空腹血糖</td>
+            <td><strong>偏高史</strong></td>
+            <td>&lt;6.10</td>
+            <td>3.90-6.10</td>
+            <td><span class="status-badge status-warn">需关注</span></td>
+            <td>低GI碳水、定时进餐</td>
+          </tr>
+          <tr>
+            <td>血压(收缩压)</td>
+            <td><strong>正常高值</strong></td>
+            <td>&lt;120</td>
+            <td>90-139</td>
+            <td><span class="status-badge status-warn">边缘偏高</span></td>
+            <td>限盐&lt;5g/天</td>
+          </tr>
+          <tr>
+            <td>脂肪肝</td>
+            <td><strong>确诊</strong></td>
+            <td>逆转</td>
+            <td>—</td>
+            <td><span class="status-badge status-high">异常</span></td>
+            <td>减重、戒酒、控果糖</td>
+          </tr>
+          <tr>
+            <td>体重</td>
+            <td><strong>80.0</strong> kg</td>
+            <td>72.0 kg</td>
+            <td>BMI 22</td>
+            <td><span class="status-badge status-warn">减重中</span></td>
+            <td>温和减脂 -300kcal/天</td>
+          </tr>
+          <tr>
+            <td>体脂率</td>
+            <td><strong>27.9</strong>%</td>
+            <td>&lt;20%</td>
+            <td>15-20%</td>
+            <td><span class="status-badge status-high">偏高</span></td>
+            <td>增蛋白、力量训练</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ DATA ============
+const weightData = [
+  { date: '2026-06-22', weight: 80.0, bodyFat: 27.9 }
+];
+
+const dailyData = {
+  '0622': {
+    date: '2026-06-22',
+    intake: 1436,
+    protein: 81.1,
+    fat: 52.6,
+    carbs: 166.1,
+    exercise: 220,
+    target: 1945,
+    deficit: 509,
+    status: '已结'
+  },
+  '0623': {
+    date: '2026-06-23',
+    intake: 428,
+    protein: 24.1,
+    fat: 19.2,
+    carbs: 40.0,
+    exercise: 144,
+    target: 1845,
+    deficit: 1417,
+    status: '进行中'
+  }
+};
+
+const exerciseRecords = [
+  { date: '2026-06-22', name: '慢跑 3km', duration: '约20分钟', kcal: 220, note: '配速~6\'40"/km' },
+  { date: '2026-06-23', name: '晨跑 2km', duration: '约13分钟', kcal: 144, note: '配速~6\'30"/km，空腹晨跑' }
+];
+
+const mealData = [
+  { meal: '早餐', kcal: 460, protein: 15.6, color: '#f59e0b' },
+  { meal: '加餐(上午)', kcal: 53, protein: 1.1, color: '#34d399' },
+  { meal: '午餐', kcal: 255, protein: 30.0, color: '#60a5fa' },
+  { meal: '加餐(下午)', kcal: 206, protein: 8.1, color: '#a78bfa' },
+  { meal: '加餐(傍晚)', kcal: 28, protein: 0.6, color: '#fb923c' },
+  { meal: '晚餐', kcal: 374, protein: 19.6, color: '#f472b6' }
+];
+
+const nutrientTargets = {
+  protein: { min: 110, max: 120, unit: 'g' },
+  fat: { min: 50, max: 55, unit: 'g' },
+  carbs: { min: 200, max: 220, unit: 'g' },
+  fiber: { min: 25, max: null, unit: 'g' },
+  omega3: { min: 2, max: null, unit: 'g' }
+};
+
+// ============ CHART DEFAULTS ============
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.borderColor = 'rgba(74,222,128,0.1)';
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+
+// ============ 1. Weight Trend Chart ============
+const weightCtx = document.getElementById('weightChart').getContext('2d');
+const weightGradient = weightCtx.createLinearGradient(0, 0, 0, 260);
+weightGradient.addColorStop(0, 'rgba(74, 222, 128, 0.25)');
+weightGradient.addColorStop(1, 'rgba(74, 222, 128, 0.0)');
+
+new Chart(weightCtx, {
+  type: 'line',
+  data: {
+    labels: weightData.map(d => d.date.slice(5)),
+    datasets: [
+      {
+        label: '体重 (kg)',
+        data: weightData.map(d => d.weight),
+        borderColor: '#4ade80',
+        backgroundColor: weightGradient,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 6,
+        pointBackgroundColor: '#4ade80',
+        pointBorderColor: '#0f172a',
+        pointBorderWidth: 2,
+        borderWidth: 2.5
+      },
+      {
+        label: '目标 72kg',
+        data: weightData.map(() => 72),
+        borderColor: 'rgba(34, 211, 238, 0.6)',
+        borderDash: [6, 4],
+        borderWidth: 2,
+        fill: false,
+        pointRadius: 0,
+        pointHoverRadius: 0
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'top',
+        align: 'end',
+        labels: {
+          usePointStyle: true,
+          pointStyleWidth: 10,
+          padding: 16,
+          font: { size: 11 }
+        }
+      },
+      tooltip: {
+        callbacks: {
+          label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}kg`
+        }
+      }
+    },
+    scales: {
+      y: {
+        min: 70,
+        max: 82,
+        grid: { color: 'rgba(148,163,184,0.06)' },
+        ticks: { callback: v => v + 'kg', stepSize: 2 }
+      },
+      x: {
+        grid: { display: false }
+      }
+    }
+  }
+});
+
+// ============ 2. Nutrient Gauge (horizontal bar) ============
+const gaugeCtx = document.getElementById('nutrientGauge').getContext('2d');
+const today = dailyData['0623'];
+
+function calcPct(val, tgt) {
+  if (!tgt) return 0;
+  return Math.min(Math.round((val / tgt) * 100), 120);
+}
+
+new Chart(gaugeCtx, {
+  type: 'bar',
+  data: {
+    labels: ['蛋白质', '脂肪', '碳水'],
+    datasets: [
+      {
+        label: '已摄入',
+        data: [calcPct(today.protein, 110), calcPct(today.fat, 50), calcPct(today.carbs, 200)],
+        backgroundColor: ['rgba(74,222,128,0.7)', 'rgba(245,158,11,0.7)', 'rgba(96,165,250,0.7)'],
+        borderColor: ['#4ade80', '#f59e0b', '#60a5fa'],
+        borderWidth: 1,
+        borderRadius: 6,
+        borderSkipped: false
+      },
+      {
+        label: '目标',
+        data: [100, 100, 100],
+        backgroundColor: 'rgba(148,163,184,0.1)',
+        borderColor: 'rgba(148,163,184,0.2)',
+        borderWidth: 1,
+        borderRadius: 6,
+        borderSkipped: false
+      }
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const vals = [today.protein + '/' + 110, today.fat + '/' + 50, today.carbs + '/' + 200];
+            return ctx.datasetIndex === 0 ? `已摄入: ${vals[ctx.dataIndex]}g` : '目标 100%';
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        max: 120,
+        grid: { color: 'rgba(148,163,184,0.06)' },
+        ticks: { callback: v => v + '%', stepSize: 20 }
+      },
+      y: {
+        grid: { display: false },
+        ticks: { font: { size: 12 } }
+      }
+    }
+  }
+});
+
+// ============ 3. Calorie Balance Chart ============
+const calCtx = document.getElementById('calorieChart').getContext('2d');
+const days = Object.values(dailyData);
+
+new Chart(calCtx, {
+  type: 'bar',
+  data: {
+    labels: days.map(d => d.date.slice(5)),
+    datasets: [
+      {
+        label: '摄入热量',
+        data: days.map(d => d.intake),
+        backgroundColor: 'rgba(74, 222, 128, 0.6)',
+        borderColor: '#4ade80',
+        borderWidth: 1,
+        borderRadius: 6,
+        borderSkipped: false,
+        order: 2
+      },
+      {
+        label: '目标热量',
+        data: days.map(d => d.target),
+        backgroundColor: 'rgba(148, 163, 184, 0.12)',
+        borderColor: 'rgba(148, 163, 184, 0.3)',
+        borderWidth: 1,
+        borderRadius: 6,
+        borderSkipped: false,
+        order: 3
+      },
+      {
+        label: '运动消耗',
+        data: days.map(d => d.exercise),
+        backgroundColor: 'rgba(245, 158, 11, 0.5)',
+        borderColor: '#f59e0b',
+        borderWidth: 1,
+        borderRadius: 6,
+        borderSkipped: false,
+        order: 1
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'top',
+        align: 'end',
+        labels: {
+          usePointStyle: true,
+          pointStyleWidth: 10,
+          padding: 16,
+          font: { size: 11 }
+        }
+      },
+      tooltip: {
+        callbacks: {
+          label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y} kcal`
+        }
+      }
+    },
+    scales: {
+      y: {
+        grid: { color: 'rgba(148,163,184,0.06)' },
+        ticks: { callback: v => v + ' kcal' }
+      },
+      x: {
+        grid: { display: false }
+      }
+    }
+  }
+});
+
+// ============ 4. Meal Distribution Pie ============
+const mealCtx = document.getElementById('mealChart').getContext('2d');
+new Chart(mealCtx, {
+  type: 'doughnut',
+  data: {
+    labels: mealData.map(m => m.meal),
+    datasets: [{
+      data: mealData.map(m => m.kcal),
+      backgroundColor: mealData.map(m => m.color),
+      borderColor: '#0f172a',
+      borderWidth: 2,
+      hoverBorderColor: 'rgba(74,222,128,0.5)'
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '60%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const item = mealData[ctx.dataIndex];
+            return `${item.meal}: ${item.kcal} kcal · 蛋白 ${item.protein}g`;
+          }
+        }
+      }
+    }
+  }
+});
+
+// Meal legend
+const legendEl = document.getElementById('mealLegend');
+mealData.forEach(m => {
+  const item = document.createElement('span');
+  item.className = 'meal-legend-item';
+  item.innerHTML = `<span class="meal-legend-dot" style="background:${m.color}"></span> ${m.meal} ${m.kcal}kcal`;
+  legendEl.appendChild(item);
+});
+
+// ============ 5. Exercise List ============
+const exerciseEl = document.getElementById('exerciseList');
+exerciseRecords.slice().reverse().forEach(ex => {
+  const item = document.createElement('div');
+  item.className = 'exercise-item';
+  item.innerHTML = `
+    <div>
+      <div class="exercise-name">${ex.name}</div>
+      <div class="exercise-detail">${ex.date} · ${ex.duration} · ${ex.note}</div>
+    </div>
+    <div class="exercise-kcal">-${ex.kcal} kcal</div>
+  `;
+  exerciseEl.appendChild(item);
+});
+
+// ============ Day Switching ============
+function switchDay(day) {
+  document.querySelectorAll('.day-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[onclick="switchDay('${day}')"]`).classList.add('active');
+
+  const d = dailyData[day];
+  document.getElementById('kpi-intake').innerHTML = d.intake + '<span class="kpi-unit">kcal</span>';
+  document.getElementById('kpi-exercise').innerHTML = d.exercise + '<span class="kpi-unit">kcal</span>';
+
+  // Update deficit
+  const totalDeficit = (dailyData['0622'].deficit || 0) + (dailyData['0623'].deficit || 0);
+  document.getElementById('kpi-deficit').innerHTML = '-' + totalDeficit.toLocaleString() + '<span class="kpi-unit">kcal</span>';
+}
+</script>
+</body>
+</html>

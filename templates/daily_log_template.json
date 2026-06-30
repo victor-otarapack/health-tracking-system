@@ -1,0 +1,19 @@
+{
+  "user": {
+    "name": "你的名字",
+    "gender": "男",
+    "age": 30,
+    "height_cm": 170
+  },
+  "targets": {
+    "calories_min": 1700,
+    "calories_max": 1900,
+    "protein_g": 115,
+    "fat_g": 52,
+    "carbs_g": 210,
+    "fiber_g": 25,
+    "omega3_g": 2,
+    "sodium_mg": 2000
+  },
+  "records": []
+}

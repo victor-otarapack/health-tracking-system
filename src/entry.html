@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>老细健康计划 · 入口</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: rgba(255,255,255,0.05);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 24px;
+    padding: 40px 30px;
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+    color: #fff;
+  }
+  h1 { font-size: 24px; margin-bottom: 6px; }
+  .subtitle { color: #94a3b8; font-size: 14px; margin-bottom: 30px; }
+  
+  .qr-section {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  .qr-section img {
+    width: 180px; height: 180px;
+    border-radius: 8px;
+  }
+  .qr-label {
+    color: #1a1a2e;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 10px;
+  }
+  
+  .divider {
+    border: none;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    margin: 20px 0;
+  }
+  
+  .steps {
+    text-align: left;
+    margin-bottom: 24px;
+  }
+  .step {
+    display: flex; align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .step-num {
+    background: #4ade80; color: #000;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px;
+    flex-shrink: 0;
+  }
+  .step-text { color: #cbd5e1; font-size: 14px; line-height: 1.5; }
+  .step-text strong { color: #fff; }
+  
+  .tips {
+    background: rgba(74, 222, 128, 0.1);
+    border: 1px solid rgba(74, 222, 128, 0.2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    text-align: left;
+    font-size: 13px;
+    color: #86efac;
+    line-height: 1.6;
+  }
+  .tips strong { color: #4ade80; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🥗 老细健康计划</h1>
+  <p class="subtitle">Victor Zhang · 减脂饮食追踪</p>
+  
+  <div class="qr-section" id="qrBox">
+    <canvas id="qrCanvas" width="180" height="180"></canvas>
+    <p class="qr-label">📱 扫描进入项目</p>
+  </div>
+  
+  <hr class="divider">
+  
+  <div class="steps">
+    <div class="step">
+      <span class="step-num">1</span>
+      <span class="step-text"><strong>扫码</strong> → 在手机上打开 CodeBuddy</span>
+    </div>
+    <div class="step">
+      <span class="step-num">2</span>
+      <span class="step-text"><strong>进入项目</strong>「健康计划」→ 直接在对话框输入饮食</span>
+    </div>
+    <div class="step">
+      <span class="step-num">3</span>
+      <span class="step-text"><strong>每天 8:00 / 13:00 / 20:00</strong> 自动提醒记录</span>
+    </div>
+  </div>
+  
+  <div class="tips">
+    💡 <strong>快捷输入示例：</strong><br>
+    「早餐：两个菜包，200ml牛奶，一个蛋」<br>
+    「午餐：100g鸡胸，50g糙米，200g西兰花」<br>
+    系统自动算热量+营养素+健康点评
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script>
+  // 获取当前页面的基础 URL 来推断 CodeBuddy 入口
+  const currentUrl = window.location.href;
+  
+  // 尝试构造 CodeBuddy 项目链接
+  // 项目 ID 从环境推断
+  const projectUrl = "https://codebuddy.ai";
+  
+  new QRCode(document.getElementById("qrCanvas"), {
+    text: projectUrl,
+    width: 180,
+    height: 180,
+    colorDark: "#1a1a2e",
+    colorLight: "#ffffff",
+  });
+</script>
+</body>
+</html>

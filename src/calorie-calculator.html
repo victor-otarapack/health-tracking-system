@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>热量计算器 - 科学减脂</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --green: #2ecc71;
+  --green-dark: #27ae60;
+  --green-light: #e8f8f0;
+  --bg: #f0f4f3;
+  --card-bg: #ffffff;
+  --text: #2c3e50;
+  --text-light: #7f8c8d;
+  --border: #e0e8e4;
+  --shadow: 0 2px 12px rgba(0,0,0,0.06);
+  --radius: 14px;
+  --protein: #e74c3c;
+  --fat: #f39c12;
+  --carb: #3498db;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 16px;
+  line-height: 1.6;
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+/* Header */
+.header {
+  text-align: center;
+  padding: 28px 16px 20px;
+}
+.header h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  letter-spacing: -0.5px;
+}
+.header h1 span { color: var(--text); font-weight: 400; }
+.header p {
+  color: var(--text-light);
+  font-size: 0.95rem;
+  margin-top: 4px;
+}
+
+/* Card */
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+}
+.card-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-title::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 20px;
+  background: var(--green);
+  border-radius: 2px;
+}
+
+/* Form */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-light);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.form-group input, .form-group select {
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.95rem;
+  color: var(--text);
+  background: #fafcfb;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  outline: none;
+  font-family: inherit;
+}
+.form-group input:focus, .form-group select:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(46,204,113,0.12);
+}
+
+/* Radio group */
+.radio-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.radio-group input[type="radio"] { display: none; }
+.radio-group label.radio-label {
+  padding: 10px 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text);
+  background: #fafcfb;
+  transition: all 0.2s;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.radio-group input[type="radio"]:checked + label.radio-label {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+
+/* Metric cards */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+.metric-card {
+  background: var(--green-light);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  border: 1px solid rgba(46,204,113,0.15);
+}
+.metric-card .metric-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  line-height: 1.2;
+}
+.metric-card .metric-label {
+  font-size: 0.78rem;
+  color: var(--text-light);
+  margin-top: 4px;
+  font-weight: 500;
+}
+.metric-card.highlight {
+  background: linear-gradient(135deg, #2ecc71, #27ae60);
+  border-color: transparent;
+}
+.metric-card.highlight .metric-value,
+.metric-card.highlight .metric-label { color: #fff; }
+
+/* Progress bar */
+.progress-bar-wrap {
+  margin-top: 6px;
+  background: #e9ecef;
+  border-radius: 6px;
+  height: 10px;
+  overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.5s ease;
+}
+
+/* Macros */
+.macros-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.macro-item {
+  text-align: center;
+  padding: 16px 10px;
+  border-radius: 12px;
+  background: #fafcfb;
+  border: 1px solid var(--border);
+}
+.macro-item .macro-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-bottom: 6px;
+}
+.macro-item .macro-name { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+.macro-item .macro-grams { font-size: 1.5rem; font-weight: 700; margin: 2px 0; }
+.macro-item .macro-pct { font-size: 0.78rem; color: var(--text-light); }
+.macro-item .macro-cal { font-size: 0.78rem; color: var(--text-light); }
+
+/* Macro bars */
+.macro-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.macro-bar-row .macro-icon {
+  width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+}
+.macro-bar-row .macro-label-text {
+  font-size: 0.82rem; font-weight: 600; width: 50px; flex-shrink: 0;
+}
+.macro-bar-row .bar {
+  flex: 1; height: 10px; background: #e9ecef; border-radius: 6px; overflow: hidden;
+}
+.macro-bar-row .bar-fill {
+  height: 100%; border-radius: 6px; transition: width 0.5s ease;
+}
+
+/* Table */
+.plan-table-wrap {
+  overflow-x: auto;
+}
+.plan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.plan-table th {
+  background: var(--green-dark);
+  color: #fff;
+  padding: 10px 8px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.plan-table th:first-child { border-radius: 8px 0 0 0; }
+.plan-table th:last-child { border-radius: 0 8px 0 0; }
+.plan-table td {
+  padding: 8px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+.plan-table tr:nth-child(even) td { background: #fafcfb; }
+.plan-table tr:hover td { background: var(--green-light); }
+.plan-table .goal-row td {
+  background: #e8f8f0 !important;
+  font-weight: 700;
+  color: var(--green-dark);
+}
+
+/* Meal plan */
+.meal-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+.meal-card {
+  background: #fafcfb;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  position: relative;
+  overflow: hidden;
+}
+.meal-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: 3px;
+}
+.meal-card.m1::before { background: #e74c3c; }
+.meal-card.m2::before { background: #f39c12; }
+.meal-card.m3::before { background: #2ecc71; }
+.meal-card.m4::before { background: #9b59b6; }
+.meal-card.m5::before { background: #3498db; }
+.meal-card .meal-time {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-light);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.meal-card .meal-name {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 2px 0 4px;
+}
+.meal-card .meal-desc {
+  font-size: 0.82rem;
+  color: var(--text-light);
+  margin-bottom: 6px;
+}
+.meal-card .meal-kcal {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--green-dark);
+}
+
+/* BMI category */
+.bmi-tag {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+/* Button */
+.btn {
+  display: inline-block;
+  padding: 12px 28px;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: inherit;
+}
+.btn-primary {
+  background: var(--green);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--green-dark); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(46,204,113,0.35); }
+.btn-secondary {
+  background: #fff;
+  color: var(--green-dark);
+  border: 1.5px solid var(--green);
+}
+.btn-secondary:hover { background: var(--green-light); }
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+/* Summary row */
+.summary-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: var(--green-light);
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--green-dark);
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 0;
+}
+.tab-btn {
+  padding: 8px 20px;
+  border: none;
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-light);
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.2s;
+  font-family: inherit;
+}
+.tab-btn.active {
+  color: var(--green-dark);
+  border-bottom-color: var(--green);
+}
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr 1fr; }
+  .metrics-grid { grid-template-columns: 1fr 1fr; }
+  .macros-grid { grid-template-columns: 1fr; }
+  .meal-list { grid-template-columns: 1fr; }
+  .card { padding: 18px; }
+  .header h1 { font-size: 1.5rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>热量计算器 <span>- 科学减脂</span></h1>
+    <p>基于 Mifflin-St Jeor 公式 · 实时计算 · 健康导向</p>
+  </div>
+
+  <!-- Input Card -->
+  <div class="card" id="inputCard">
+    <div class="card-title">身体数据</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>性别</label>
+        <div class="radio-group">
+          <input type="radio" id="male" name="gender" value="male" checked>
+          <label class="radio-label" for="male">男</label>
+          <input type="radio" id="female" name="gender" value="female">
+          <label class="radio-label" for="female">女</label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="age">年龄</label>
+        <input type="number" id="age" value="40" min="15" max="100" step="1">
+      </div>
+      <div class="form-group">
+        <label for="height">身高 (cm)</label>
+        <input type="number" id="height" value="170" min="100" max="250" step="0.1">
+      </div>
+      <div class="form-group">
+        <label for="weight">体重 (kg)</label>
+        <input type="number" id="weight" value="80" min="30" max="300" step="0.1">
+      </div>
+      <div class="form-group">
+        <label for="activity">活动量</label>
+        <select id="activity">
+          <option value="1.2" selected>久坐少动 (1.2)</option>
+          <option value="1.375">轻度活动 (1.375)</option>
+          <option value="1.55">中度活动 (1.55)</option>
+          <option value="1.725">活跃 (1.725)</option>
+          <option value="1.9">高强度 (1.9)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="deficit">减脂节奏</label>
+        <select id="deficit">
+          <option value="300" selected>温和减脂 (-300 kcal)</option>
+          <option value="500">标准减脂 (-500 kcal)</option>
+          <option value="750">激进减脂 (-750 kcal)</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="calculate()">计算</button>
+      <button class="btn btn-secondary" onclick="resetDefaults()">恢复默认</button>
+    </div>
+  </div>
+
+  <!-- Results Card -->
+  <div class="card" id="resultsCard">
+    <div class="card-title">计算结果</div>
+    <div class="metrics-grid" id="metricsGrid"></div>
+
+    <!-- Summary chips -->
+    <div class="summary-row" id="summaryRow"></div>
+
+    <!-- Macro visualization -->
+    <div style="margin-top: 20px;">
+      <div style="font-size: 0.9rem; font-weight: 700; margin-bottom: 12px; color: var(--text);">三大营养素分配</div>
+      <div class="macros-grid" id="macrosGrid"></div>
+      <div style="margin-top: 14px;" id="macroBars"></div>
+    </div>
+
+    <!-- Tabs -->
+    <div style="margin-top: 24px;">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('plan')">20周进度规划</button>
+        <button class="tab-btn" onclick="switchTab('meal')">一日食谱示范</button>
+      </div>
+      <div class="tab-content active" id="tab-plan">
+        <div class="plan-table-wrap" id="planTable"></div>
+      </div>
+      <div class="tab-content" id="tab-meal">
+        <div class="meal-list" id="mealList"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// --- Core calculations ---
+
+function calculateBMR(gender, weight, height, age) {
+  // Mifflin-St Jeor
+  if (gender === 'male') {
+    return 10 * weight + 6.25 * height - 5 * age + 5;
+  } else {
+    return 10 * weight + 6.25 * height - 5 * age - 161;
+  }
+}
+
+function getBMICategory(bmi) {
+  if (bmi < 18.5) return { label: '偏瘦', color: '#3498db', bg: '#eaf2fd' };
+  if (bmi < 24) return { label: '正常', color: '#27ae60', bg: '#e8f8f0' };
+  if (bmi < 28) return { label: '超重', color: '#f39c12', bg: '#fef9e7' };
+  return { label: '肥胖', color: '#e74c3c', bg: '#fdecea' };
+}
+
+function getHealthyWeightRange(heightCm) {
+  const h = heightCm / 100;
+  const min = 18.5 * h * h;
+  const max = 24 * h * h;
+  return { min, max };
+}
+
+function getMacroRatio(deficit) {
+  // Adjust ratios based on deficit intensity
+  if (deficit <= 300) {
+    return { protein: 0.30, fat: 0.30, carb: 0.40 };
+  } else if (deficit <= 500) {
+    return { protein: 0.28, fat: 0.27, carb: 0.45 };
+  } else {
+    return { protein: 0.25, fat: 0.25, carb: 0.50 };
+  }
+}
+
+function generatePlan(startWeight, deficit, weeks, activityFactor) {
+  const plan = [];
+  const weeklyDeficit = deficit * 7; // total weekly kcal deficit
+  const fatLossPerKg = 7700; // kcal per kg of fat
+  let weight = startWeight;
+
+  for (let w = 1; w <= weeks; w++) {
+    const expectedLoss = weeklyDeficit / fatLossPerKg;
+    weight -= expectedLoss;
+    // Add a small adjustment: as weight drops, TDEE decreases slightly
+    // Simulate ~15 kcal/day per kg lost TDEE reduction
+    const tdeeDrop = expectedLoss * 15 * 7;
+    const adjustedDeficit = weeklyDeficit - tdeeDrop * 0.5; // dampened
+
+    plan.push({
+      week: w,
+      weight: Math.max(weight, 30),
+      loss: expectedLoss,
+      cumulativeLoss: startWeight - weight,
+      adjustedDeficit: Math.round(adjustedDeficit / 7)
+    });
+
+    // Recalculate next iteration with adjusted weight
+    weeklyDeficit = deficit * 7 - (startWeight - weight) * 15 * 7 * 0.5;
+    if (weeklyDeficit < 0) weeklyDeficit = deficit * 7 * 0.3;
+  }
+  return plan;
+}
+
+function generateMealPlan(targetCalories, macros) {
+  const proteinG = macros.proteinG;
+  const fatG = macros.fatG;
+  const carbG = macros.carbG;
+
+  const meals = [];
+
+  // Meal 1: Breakfast (25% calories)
+  const bfCal = Math.round(targetCalories * 0.25);
+  const bfP = Math.round(proteinG * 0.25);
+  const bfF = Math.round(fatG * 0.25);
+  const bfC = Math.round(carbG * 0.25);
+
+  const breakfastOptions = [
+    {
+      name: '燕麦鸡蛋早餐',
+      desc: `燕麦50g + 鸡蛋2个 + 牛奶200ml + 蓝莓50g`,
+      kcal: bfCal, p: bfP, f: bfF, c: bfC
+    },
+    {
+      name: '全麦吐司牛油果',
+      desc: `全麦吐司2片 + 牛油果半个 + 鸡蛋1个 + 酸奶150ml`,
+      kcal: bfCal, p: bfP, f: bfF, c: bfC
+    }
+  ];
+  meals.push({ time: '早餐 7:30', ...breakfastOptions[0], cssClass: 'm1' });
+
+  // Meal 2: Morning Snack (10%)
+  const msCal = Math.round(targetCalories * 0.10);
+  const msP = Math.round(proteinG * 0.10);
+  const msF = Math.round(fatG * 0.10);
+  const msC = Math.round(carbG * 0.10);
+
+  meals.push({
+    time: '加餐 10:30', name: '坚果酸奶杯',
+    desc: `希腊酸奶150g + 混合坚果15g + 蜂蜜5g`,
+    kcal: msCal, p: msP, f: msF, c: msC, cssClass: 'm2'
+  });
+
+  // Meal 3: Lunch (30%)
+  const luCal = Math.round(targetCalories * 0.30);
+  const luP = Math.round(proteinG * 0.30);
+  const luF = Math.round(fatG * 0.30);
+  const luC = Math.round(carbG * 0.30);
+
+  const lunchOptions = [
+    {
+      name: '鸡胸肉糙米饭',
+      desc: `鸡胸肉150g + 糙米饭150g + 西兰花100g + 橄榄油5ml`,
+      kcal: luCal, p: luP, f: luF, c: luC
+    },
+    {
+      name: '三文鱼藜麦碗',
+      desc: `三文鱼120g + 藜麦100g + 混合蔬菜150g + 柠檬汁`,
+      kcal: luCal, p: luP, f: luF, c: luC
+    }
+  ];
+  meals.push({ time: '午餐 12:00', ...lunchOptions[0], cssClass: 'm3' });
+
+  // Meal 4: Afternoon Snack (10%)
+  const asCal = Math.round(targetCalories * 0.10);
+  const asP = Math.round(proteinG * 0.10);
+  const asF = Math.round(fatG * 0.10);
+  const asC = Math.round(carbG * 0.10);
+
+  meals.push({
+    time: '加餐 15:30', name: '蛋白能量棒',
+    desc: `蛋白粉1勺(30g) + 香蕉1根 + 杏仁10g`,
+    kcal: asCal, p: asP, f: asF, c: asC, cssClass: 'm4'
+  });
+
+  // Meal 5: Dinner (25%)
+  const dnCal = Math.round(targetCalories * 0.25);
+  const dnP = Math.round(proteinG * 0.25);
+  const dnF = Math.round(fatG * 0.25);
+  const dnC = Math.round(carbG * 0.25);
+
+  const dinnerOptions = [
+    {
+      name: '清蒸鱼配蔬菜',
+      desc: `鲈鱼150g + 豆腐100g + 青菜200g + 紫薯100g`,
+      kcal: dnCal, p: dnP, f: dnF, c: dnC
+    },
+    {
+      name: '虾仁蔬菜沙拉',
+      desc: `虾仁120g + 混合生菜150g + 鹰嘴豆80g + 油醋汁`,
+      kcal: dnCal, p: dnP, f: dnF, c: dnC
+    }
+  ];
+  meals.push({ time: '晚餐 18:30', ...dinnerOptions[0], cssClass: 'm5' });
+
+  return meals;
+}
+
+// --- Rendering ---
+
+function renderMetrics(bmi, bmiCat, bmr, tdee, targetKcal, deficit, healthyRange) {
+  const grid = document.getElementById('metricsGrid');
+  grid.innerHTML = `
+    <div class="metric-card">
+      <div class="metric-value">${bmi.toFixed(1)}</div>
+      <div class="metric-label">BMI</div>
+      <span class="bmi-tag" style="background:${bmiCat.bg};color:${bmiCat.color}">${bmiCat.label}</span>
+    </div>
+    <div class="metric-card">
+      <div class="metric-value">${Math.round(bmr)}</div>
+      <div class="metric-label">BMR (kcal/天)</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-value">${Math.round(tdee)}</div>
+      <div class="metric-label">TDEE (kcal/天)</div>
+    </div>
+    <div class="metric-card highlight">
+      <div class="metric-value">${Math.round(targetKcal)}</div>
+      <div class="metric-label">目标摄入 (kcal/天)</div>
+    </div>
+  `;
+
+  const summaryRow = document.getElementById('summaryRow');
+  const calDiff = tdee - targetKcal;
+  summaryRow.innerHTML = `
+    <span class="summary-chip">每日热量缺口 ${Math.round(calDiff)} kcal</span>
+    <span class="summary-chip">健康体重范围 ${healthyRange.min.toFixed(1)} - ${healthyRange.max.toFixed(0)} kg</span>
+    <span class="summary-chip">减脂节奏 -${deficit} kcal/天</span>
+  `;
+}
+
+function renderMacros(targetKcal, deficit, macros) {
+  const grid = document.getElementById('macrosGrid');
+  grid.innerHTML = `
+    <div class="macro-item">
+      <div class="macro-dot" style="background:var(--protein)"></div>
+      <div class="macro-name">蛋白质</div>
+      <div class="macro-grams" style="color:var(--protein)">${macros.proteinG}g</div>
+      <div class="macro-pct">${macros.proteinPct}%</div>
+      <div class="macro-cal">${macros.proteinCal} kcal</div>
+    </div>
+    <div class="macro-item">
+      <div class="macro-dot" style="background:var(--fat)"></div>
+      <div class="macro-name">脂肪</div>
+      <div class="macro-grams" style="color:var(--fat)">${macros.fatG}g</div>
+      <div class="macro-pct">${macros.fatPct}%</div>
+      <div class="macro-cal">${macros.fatCal} kcal</div>
+    </div>
+    <div class="macro-item">
+      <div class="macro-dot" style="background:var(--carb)"></div>
+      <div class="macro-name">碳水化合物</div>
+      <div class="macro-grams" style="color:var(--carb)">${macros.carbG}g</div>
+      <div class="macro-pct">${macros.carbPct}%</div>
+      <div class="macro-cal">${macros.carbCal} kcal</div>
+    </div>
+  `;
+
+  // Macro bars
+  const bars = document.getElementById('macroBars');
+  bars.innerHTML = `
+    <div class="macro-bar-row">
+      <div class="macro-icon" style="background:var(--protein)"></div>
+      <span class="macro-label-text">蛋白质</span>
+      <div class="bar"><div class="bar-fill" style="width:${macros.proteinPct * 1.5}%;background:var(--protein)"></div></div>
+      <span style="font-size:0.78rem;font-weight:600;width:50px;text-align:right">${macros.proteinPct}%</span>
+    </div>
+    <div class="macro-bar-row">
+      <div class="macro-icon" style="background:var(--fat)"></div>
+      <span class="macro-label-text">脂肪</span>
+      <div class="bar"><div class="bar-fill" style="width:${macros.fatPct * 1.5}%;background:var(--fat)"></div></div>
+      <span style="font-size:0.78rem;font-weight:600;width:50px;text-align:right">${macros.fatPct}%</span>
+    </div>
+    <div class="macro-bar-row">
+      <div class="macro-icon" style="background:var(--carb)"></div>
+      <span class="macro-label-text">碳水</span>
+      <div class="bar"><div class="bar-fill" style="width:${macros.carbPct * 1.5}%;background:var(--carb)"></div></div>
+      <span style="font-size:0.78rem;font-weight:600;width:50px;text-align:right">${macros.carbPct}%</span>
+    </div>
+  `;
+}
+
+function renderPlan(plan) {
+  const container = document.getElementById('planTable');
+  let html = '<table class="plan-table"><thead><tr>';
+  html += '<th>周次</th><th>预估体重 (kg)</th><th>每周减重 (kg)</th><th>累计减重 (kg)</th><th>日均缺口 (kcal)</th>';
+  html += '</tr></thead><tbody>';
+
+  plan.forEach((row, i) => {
+    const isGoal = i === plan.length - 1;
+    const cls = isGoal ? ' class="goal-row"' : '';
+    html += `<tr${cls}>`;
+    html += `<td>第 ${row.week} 周</td>`;
+    html += `<td>${row.weight.toFixed(1)}</td>`;
+    html += `<td>${row.loss.toFixed(2)}</td>`;
+    html += `<td>${row.cumulativeLoss.toFixed(1)}</td>`;
+    html += `<td>${row.adjustedDeficit}</td>`;
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+function renderMeals(meals) {
+  const container = document.getElementById('mealList');
+  let html = '';
+  meals.forEach(m => {
+    html += `
+      <div class="meal-card ${m.cssClass}">
+        <div class="meal-time">${m.time}</div>
+        <div class="meal-name">${m.name}</div>
+        <div class="meal-desc">${m.desc}</div>
+        <div class="meal-kcal">${m.kcal} kcal · 蛋白${m.p}g · 脂肪${m.f}g · 碳水${m.c}g</div>
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+}
+
+// --- Tab switching ---
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+  const btn = document.querySelector(`.tab-btn[onclick="switchTab('${name}')"]`);
+  if (btn) btn.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// --- Main calculation ---
+
+function calculate() {
+  const gender = document.querySelector('input[name="gender"]:checked').value;
+  const age = parseFloat(document.getElementById('age').value) || 40;
+  const height = parseFloat(document.getElementById('height').value) || 170;
+  const weight = parseFloat(document.getElementById('weight').value) || 80;
+  const activityFactor = parseFloat(document.getElementById('activity').value) || 1.2;
+  const deficit = parseFloat(document.getElementById('deficit').value) || 300;
+
+  // Core metrics
+  const bmi = weight / ((height / 100) ** 2);
+  const bmiCat = getBMICategory(bmi);
+  const bmr = calculateBMR(gender, weight, height, age);
+  const tdee = bmr * activityFactor;
+  const targetKcal = tdee - deficit;
+  const healthyRange = getHealthyWeightRange(height);
+
+  // Macros
+  const ratio = getMacroRatio(deficit);
+  const proteinG = Math.round((targetKcal * ratio.protein) / 4);
+  const fatG = Math.round((targetKcal * ratio.fat) / 9);
+  const carbG = Math.round((targetKcal * ratio.carb) / 4);
+
+  const macros = {
+    proteinG, fatG, carbG,
+    proteinPct: Math.round(ratio.protein * 100),
+    fatPct: Math.round(ratio.fat * 100),
+    carbPct: Math.round(ratio.carb * 100),
+    proteinCal: proteinG * 4,
+    fatCal: fatG * 9,
+    carbCal: carbG * 4
+  };
+
+  // Plan
+  const plan = generatePlan(weight, deficit, 20, activityFactor);
+
+  // Meals
+  const meals = generateMealPlan(targetKcal, macros);
+
+  // Render
+  renderMetrics(bmi, bmiCat, bmr, tdee, targetKcal, deficit, healthyRange);
+  renderMacros(targetKcal, deficit, macros);
+  renderPlan(plan);
+  renderMeals(meals);
+
+  // Scroll to results
+  document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetDefaults() {
+  document.getElementById('male').checked = true;
+  document.getElementById('age').value = 40;
+  document.getElementById('height').value = 170;
+  document.getElementById('weight').value = 80;
+  document.getElementById('activity').value = '1.2';
+  document.getElementById('deficit').value = '300';
+  calculate();
+}
+
+// Initial calculation on page load
+window.addEventListener('DOMContentLoaded', () => {
+  calculate();
+});
+</script>
+
+</body>
+</html>

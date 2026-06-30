@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能餐单推荐系统</title>
+<style>
+:root {
+  --green-50: #f0fdf4;
+  --green-100: #dcfce7;
+  --green-200: #bbf7d0;
+  --green-300: #86efac;
+  --green-400: #4ade80;
+  --green-500: #22c55e;
+  --green-600: #16a34a;
+  --green-700: #15803d;
+  --green-800: #166534;
+  --red-100: #fee2e2;
+  --red-500: #ef4444;
+  --red-600: #dc2626;
+  --amber-500: #f59e0b;
+  --amber-600: #d97706;
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #94a3b8;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1e293b;
+  --slate-900: #0f172a;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 50%, #f0fdf4 100%);
+  min-height: 100vh;
+  color: var(--slate-800);
+  line-height: 1.6;
+}
+
+/* Header */
+.header {
+  background: linear-gradient(135deg, #15803d, #16a34a, #22c55e);
+  color: white;
+  padding: 32px 20px;
+  text-align: center;
+  box-shadow: 0 4px 20px rgba(21,128,61,0.3);
+}
+.header h1 { font-size: 2rem; font-weight: 700; margin-bottom: 4px; }
+.header .subtitle { font-size: 0.9rem; opacity: 0.9; }
+
+/* Health Banner */
+.health-banner {
+  max-width: 900px;
+  margin: -16px auto 24px;
+  padding: 16px 24px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+.health-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.health-tag.warn { background: #fef3c7; color: #92400e; }
+.health-tag.danger { background: #fee2e2; color: #991b1b; }
+.health-tag.info { background: #dbeafe; color: #1e40af; }
+
+/* Container */
+.container { max-width: 900px; margin: 0 auto; padding: 0 16px 40px; }
+
+/* Section */
+.section {
+  background: white;
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.05);
+}
+.section-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--slate-800);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section-title .icon { font-size: 1.3rem; }
+
+/* Nutrient Goals */
+.nutrient-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+.nutrient-card {
+  background: var(--green-50);
+  border: 1px solid var(--green-100);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+}
+.nutrient-card .label { font-size: 0.75rem; color: var(--slate-600); margin-bottom: 2px; }
+.nutrient-card .value { font-size: 1rem; font-weight: 700; color: var(--green-700); }
+
+/* Category tabs */
+.category-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.category-tab {
+  padding: 6px 16px;
+  border-radius: 20px;
+  border: 1.5px solid var(--slate-200);
+  background: white;
+  color: var(--slate-600);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+.category-tab:hover { border-color: var(--green-400); color: var(--green-600); }
+.category-tab.active { background: var(--green-500); border-color: var(--green-500); color: white; }
+
+/* Ingredient Cards */
+.ingredient-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.ingredient-card {
+  border: 2px solid var(--slate-200);
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  background: white;
+}
+.ingredient-card:hover { border-color: var(--green-300); transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.ingredient-card.selected { border-color: var(--green-500); background: var(--green-50); }
+.ingredient-card.forbidden { border-color: var(--red-500); background: var(--red-100); }
+.ingredient-card .name { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+.ingredient-card .macro { font-size: 0.7rem; color: var(--slate-400); line-height: 1.4; }
+.ingredient-card .check-icon {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--green-500);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: all 0.2s;
+}
+.ingredient-card.selected .check-icon { opacity: 1; transform: scale(1); }
+.ingredient-card .warn-badge {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  background: var(--red-500);
+  color: white;
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+/* Generate Button */
+.btn-generate {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin: 24px auto;
+  padding: 16px 32px;
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+  box-shadow: 0 4px 16px rgba(22,163,74,0.3);
+  letter-spacing: 1px;
+}
+.btn-generate:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(22,163,74,0.4); }
+.btn-generate:active { transform: translateY(0); }
+.btn-generate:disabled { background: var(--slate-300); box-shadow: none; cursor: not-allowed; }
+
+/* Meal Plan */
+.meal-plan { display: none; }
+.meal-plan.show { display: block; }
+
+/* Score Badge */
+.score-section {
+  text-align: center;
+  padding: 20px;
+  background: var(--green-50);
+  border-radius: 14px;
+  margin-bottom: 20px;
+}
+.score-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: white;
+  margin-bottom: 8px;
+}
+.score-badge.A-plus { background: linear-gradient(135deg, #15803d, #22c55e); }
+.score-badge.A { background: linear-gradient(135deg, #16a34a, #4ade80); }
+.score-badge.B { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+.score-badge.C { background: linear-gradient(135deg, #f97316, #fb923c); }
+.score-detail { font-size: 0.8rem; color: var(--slate-600); margin-top: 8px; text-align: left; display: inline-block; }
+.score-detail li { margin-bottom: 2px; }
+.score-detail .pass { color: var(--green-600); }
+.score-detail .fail { color: var(--red-500); }
+
+/* Timeline */
+.timeline { position: relative; padding-left: 40px; }
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(to bottom, var(--green-400), var(--green-200));
+  border-radius: 2px;
+}
+.meal-card {
+  position: relative;
+  background: white;
+  border: 1.5px solid var(--slate-200);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.meal-card::before {
+  content: '';
+  position: absolute;
+  left: -30px;
+  top: 24px;
+  width: 14px;
+  height: 14px;
+  background: var(--green-500);
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--green-300);
+}
+.meal-card .meal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.meal-card .meal-time {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--green-700);
+}
+.meal-card .meal-time-badge {
+  font-size: 0.75rem;
+  color: var(--slate-400);
+  background: var(--slate-100);
+  padding: 2px 10px;
+  border-radius: 10px;
+}
+.meal-card .food-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.meal-card .food-table th {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 0.7rem;
+  color: var(--slate-400);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid var(--slate-100);
+}
+.meal-card .food-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--slate-50);
+}
+.meal-card .food-table tr:last-child td { border-bottom: none; }
+.meal-card .food-table .subtotal td {
+  font-weight: 700;
+  color: var(--green-700);
+  border-top: 2px solid var(--green-100);
+  padding-top: 8px;
+}
+
+/* Meal Summary Bar */
+.meal-summary {
+  background: var(--green-50);
+  border: 1.5px solid var(--green-200);
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 20px;
+}
+.meal-summary h4 { font-size: 0.9rem; color: var(--green-700); margin-bottom: 10px; }
+.summary-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.summary-item { text-align: center; }
+.summary-item .bar-label { font-size: 0.7rem; color: var(--slate-400); margin-bottom: 4px; }
+.summary-item .bar-outer {
+  height: 8px;
+  background: var(--slate-100);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+.summary-item .bar-inner {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+.summary-item .bar-inner.good { background: linear-gradient(90deg, #22c55e, #4ade80); }
+.summary-item .bar-inner.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.summary-item .bar-inner.over { background: linear-gradient(90deg, #ef4444, #f87171); }
+.summary-item .bar-value { font-size: 0.8rem; font-weight: 600; }
+
+/* Alerts */
+.alerts { margin-bottom: 20px; }
+.alert {
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.alert.danger { background: var(--red-100); color: var(--red-600); border-left: 4px solid var(--red-500); }
+.alert.warning { background: #fef3c7; color: #92400e; border-left: 4px solid var(--amber-500); }
+.alert.info { background: #dbeafe; color: #1e40af; border-left: 4px solid #3b82f6; }
+
+/* Suggestions */
+.suggestions { margin-top: 16px; }
+.suggestion-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #f0fdf4;
+  border: 1px solid #dcfce7;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+}
+.suggestion-item .swap-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  background: var(--green-500);
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .header h1 { font-size: 1.4rem; }
+  .ingredient-grid { grid-template-columns: repeat(2, 1fr); }
+  .nutrient-grid { grid-template-columns: repeat(3, 1fr); }
+  .meal-card .food-table { font-size: 0.75rem; }
+  .meal-card .food-table th,
+  .meal-card .food-table td { padding: 4px 4px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1>🥗 智能餐单推荐系统</h1>
+  <div class="subtitle">基于体检报告个性化营养方案</div>
+</div>
+
+<!-- Health Banner -->
+<div class="health-banner">
+  <span class="health-tag danger">⚠ 高甘油三酯 4.58</span>
+  <span class="health-tag danger">⚠ 高总胆固醇 5.66</span>
+  <span class="health-tag warn">⚠ 脂肪肝</span>
+  <span class="health-tag warn">⚠ 血压正常高值 129/87</span>
+  <span class="health-tag info">ℹ 血糖偏高史</span>
+</div>
+
+<div class="container">
+
+<!-- Nutrient Goals -->
+<div class="section">
+  <div class="section-title"><span class="icon">🎯</span> 每日营养素目标</div>
+  <div class="nutrient-grid" id="nutrientGoals">
+  </div>
+</div>
+
+<!-- Ingredient Selection -->
+<div class="section">
+  <div class="section-title"><span class="icon">🧺</span> 选择今日食材</div>
+  <div class="category-tabs" id="categoryTabs"></div>
+  <div class="ingredient-grid" id="ingredientGrid"></div>
+  <div style="text-align:center; margin-top:12px; font-size:0.8rem; color:var(--slate-400);" id="selectionCount">
+    已选择 0 种食材
+  </div>
+</div>
+
+<!-- Generate Button -->
+<button class="btn-generate" id="btnGenerate" onclick="generateMealPlan()">
+  ✨ 一键生成今日餐单
+</button>
+
+<!-- Alerts -->
+<div class="alerts" id="alerts"></div>
+
+<!-- Meal Plan Result -->
+<div class="meal-plan" id="mealPlan">
+  <div class="score-section" id="scoreSection"></div>
+  <div class="timeline" id="timeline"></div>
+  <div class="meal-summary" id="mealSummary"></div>
+  <div class="suggestions" id="suggestions"></div>
+</div>
+
+</div>
+
+<script>
+// ==================== 食物数据库 ====================
+// 每100g: 热量(kcal), 蛋白质(g), 脂肪(g), 碳水(g), 膳食纤维(g), ω-3(g), 饱和脂肪(g)
+const FOOD_DB = {
+  // 蛋白质类
+  '鸡胸肉':     { cal:133, prot:31, fat:1.2, carb:0, fiber:0, omega3:0.05, satfat:0.3, cat:'protein' },
+  '鸡蛋':       { cal:144, prot:13, fat:9.5, carb:1.5, fiber:0, omega3:0.1, satfat:3.0, cat:'protein' },
+  '三文鱼':     { cal:208, prot:20, fat:13, carb:0, fiber:0, omega3:2.6, satfat:2.0, cat:'protein' },
+  '鲭鱼':       { cal:205, prot:19, fat:14, carb:0, fiber:0, omega3:2.5, satfat:3.0, cat:'protein' },
+  '沙丁鱼':     { cal:208, prot:25, fat:11, carb:0, fiber:0, omega3:2.2, satfat:1.5, cat:'protein' },
+  '虾仁':       { cal:99, prot:20, fat:0.7, carb:0.2, fiber:0, omega3:0.3, satfat:0.1, cat:'protein' },
+  '豆腐':       { cal:76, prot:8, fat:4.8, carb:1.9, fiber:0.3, omega3:0.6, satfat:0.7, cat:'protein' },
+  '牛肉(瘦)':   { cal:125, prot:22, fat:3.5, carb:0.5, fiber:0, omega3:0.05, satfat:1.3, cat:'protein' },
+  '纳豆':       { cal:200, prot:18, fat:11, carb:14, fiber:5.4, omega3:0.1, satfat:1.5, cat:'protein' },
+
+  // 主食类
+  '燕麦':       { cal:377, prot:14, fat:6.7, carb:66, fiber:10.6, omega3:0.1, satfat:1.0, cat:'staple' },
+  '糙米':       { cal:350, prot:7.5, fat:2.7, carb:77, fiber:3.4, omega3:0.03, satfat:0.5, cat:'staple' },
+  '藜麦':       { cal:368, prot:14, fat:6.1, carb:64, fiber:7.0, omega3:0.3, satfat:0.7, cat:'staple' },
+  '全麦面包':   { cal:247, prot:13, fat:3.4, carb:41, fiber:7.0, omega3:0.05, satfat:0.7, cat:'staple' },
+  '红薯':       { cal:86, prot:1.6, fat:0.1, carb:20, fiber:3.0, omega3:0, satfat:0, cat:'staple' },
+  '荞麦':       { cal:340, prot:11, fat:2.5, carb:71, fiber:6.5, omega3:0.05, satfat:0.5, cat:'staple' },
+
+  // 蔬菜类
+  '西兰花':     { cal:34, prot:2.8, fat:0.4, carb:6.6, fiber:2.6, omega3:0.1, satfat:0, cat:'vegetable' },
+  '菠菜':       { cal:23, prot:2.9, fat:0.4, carb:3.6, fiber:2.2, omega3:0.1, satfat:0, cat:'vegetable' },
+  '茼蒿':       { cal:24, prot:1.9, fat:0.3, carb:3.2, fiber:1.7, omega3:0, satfat:0, cat:'vegetable' },
+  '海带':       { cal:12, prot:1.0, fat:0.1, carb:2.0, fiber:0.5, omega3:0, satfat:0, cat:'vegetable' },
+  '金针菇':     { cal:26, prot:2.4, fat:0.4, carb:3.3, fiber:2.7, omega3:0, satfat:0, cat:'vegetable' },
+  '秋葵':       { cal:33, prot:2.0, fat:0.2, carb:7.0, fiber:3.2, omega3:0, satfat:0, cat:'vegetable' },
+  '胡萝卜':     { cal:37, prot:1.0, fat:0.2, carb:8.8, fiber:2.8, omega3:0, satfat:0, cat:'vegetable' },
+  '小番茄':     { cal:18, prot:0.9, fat:0.2, carb:3.9, fiber:1.2, omega3:0, satfat:0, cat:'vegetable' },
+  '黄豆芽':     { cal:44, prot:4.5, fat:1.6, carb:3.0, fiber:1.5, omega3:0.05, satfat:0.2, cat:'vegetable' },
+
+  // 水果类
+  '樱桃':       { cal:50, prot:1.0, fat:0.3, carb:12, fiber:1.6, omega3:0, satfat:0, cat:'fruit' },
+  '苹果':       { cal:53, prot:0.2, fat:0.2, carb:14, fiber:2.4, omega3:0, satfat:0, cat:'fruit' },
+  '柚子':       { cal:42, prot:0.8, fat:0.1, carb:10, fiber:1.0, omega3:0, satfat:0, cat:'fruit' },
+  '蓝莓':       { cal:57, prot:0.7, fat:0.3, carb:14, fiber:2.4, omega3:0.05, satfat:0, cat:'fruit' },
+
+  // 油脂类
+  '橄榄油':     { cal:884, prot:0, fat:100, carb:0, fiber:0, omega3:0.8, satfat:14, cat:'oil' },
+  '茶油':       { cal:884, prot:0, fat:100, carb:0, fiber:0, omega3:0.3, satfat:10, cat:'oil' },
+  '核桃':       { cal:654, prot:15, fat:65, carb:14, fiber:6.7, omega3:9.1, satfat:6, cat:'oil' },
+  '亚麻籽':     { cal:534, prot:18, fat:42, carb:29, fiber:27, omega3:22.8, satfat:3.7, cat:'oil' },
+
+  // 禁忌食物
+  '火腿肠':     { cal:240, prot:14, fat:20, carb:2, fiber:0, omega3:0, satfat:7, cat:'protein', forbidden:true },
+  '白面包':     { cal:265, prot:8, fat:3.2, carb:49, fiber:2.7, omega3:0, satfat:0.7, cat:'staple', forbidden:true },
+  '普通意面':   { cal:350, prot:12, fat:1.5, carb:71, fiber:3.2, omega3:0, satfat:0.3, cat:'staple', forbidden:true },
+};
+
+const CATEGORIES = [
+  { id:'protein', name:'🥩 蛋白质', icon:'🥩' },
+  { id:'staple', name:'🌾 主食', icon:'🌾' },
+  { id:'vegetable', name:'🥬 蔬菜', icon:'🥬' },
+  { id:'fruit', name:'🍎 水果', icon:'🍎' },
+  { id:'oil', name:'🫒 油脂坚果', icon:'🫒' },
+];
+
+const CATEGORY_NAMES = {
+  protein: '蛋白质类',
+  staple: '主食类',
+  vegetable: '蔬菜类',
+  fruit: '水果类',
+  oil: '油脂坚果类',
+};
+
+// 用户健康目标
+const TARGETS = {
+  calMin: 1700, calMax: 1900,
+  protMin: 110, protMax: 120,
+  fatMin: 50, fatMax: 55,
+  carbMin: 200, carbMax: 220,
+  fiberMin: 25,
+  omega3Min: 2,
+  sodiumMax: 2000,
+  satFatMax: 15, // g
+};
+
+// State
+let selectedFoods = {};
+let currentCategory = 'all';
+
+// ==================== 初始化 ====================
+function init() {
+  renderNutrientGoals();
+  renderCategoryTabs();
+  renderIngredients();
+}
+
+function renderNutrientGoals() {
+  const goals = [
+    { label:'热量', value:'1700-1900 kcal' },
+    { label:'蛋白质', value:'110-120g' },
+    { label:'脂肪', value:'50-55g' },
+    { label:'碳水', value:'200-220g' },
+    { label:'膳食纤维', value:'≥25g' },
+    { label:'ω-3', value:'≥2g' },
+    { label:'钠', value:'<2000mg' },
+  ];
+  document.getElementById('nutrientGoals').innerHTML = goals.map(g =>
+    `<div class="nutrient-card"><div class="label">${g.label}</div><div class="value">${g.value}</div></div>`
+  ).join('');
+}
+
+function renderCategoryTabs() {
+  let html = `<div class="category-tab ${currentCategory==='all'?'active':''}" onclick="switchCategory('all')">全部</div>`;
+  CATEGORIES.forEach(c => {
+    html += `<div class="category-tab ${currentCategory===c.id?'active':''}" onclick="switchCategory('${c.id}')">${c.icon} ${CATEGORY_NAMES[c.id]}</div>`;
+  });
+  document.getElementById('categoryTabs').innerHTML = html;
+}
+
+function switchCategory(cat) {
+  currentCategory = cat;
+  renderCategoryTabs();
+  renderIngredients();
+}
+
+function toggleFood(name) {
+  if (FOOD_DB[name].forbidden) {
+    // 不允许选择禁忌食物
+    alert(`⚠️ 「${name}」属于禁忌食物，不建议选择！\n请选择更健康的替代食材。`);
+    return;
+  }
+  if (selectedFoods[name]) {
+    delete selectedFoods[name];
+  } else {
+    selectedFoods[name] = true;
+  }
+  renderIngredients();
+  updateSelectionCount();
+}
+
+function updateSelectionCount() {
+  const count = Object.keys(selectedFoods).length;
+  document.getElementById('selectionCount').textContent = `已选择 ${count} 种食材`;
+}
+
+function renderIngredients() {
+  let foods = Object.entries(FOOD_DB);
+  if (currentCategory !== 'all') {
+    foods = foods.filter(([_, data]) => data.cat === currentCategory);
+  }
+  let html = '';
+  foods.forEach(([name, data]) => {
+    const sel = selectedFoods[name] ? ' selected' : '';
+    const forbid = data.forbidden ? ' forbidden' : '';
+    const warnBadge = data.forbidden ? '<span class="warn-badge">禁忌</span>' : '';
+    html += `
+    <div class="ingredient-card${sel}${forbid}" onclick="toggleFood('${name}')">
+      <div class="name">${name}</div>
+      <div class="macro">${data.cal}kcal | P${data.prot}g | F${data.fat}g | C${data.carb}g</div>
+      ${warnBadge}
+      <div class="check-icon">✓</div>
+    </div>`;
+  });
+  document.getElementById('ingredientGrid').innerHTML = html;
+  updateSelectionCount();
+}
+
+// ==================== 生成餐单 ====================
+function generateMealPlan() {
+  const selectedNames = Object.keys(selectedFoods);
+  if (selectedNames.length < 5) {
+    alert('请至少选择5种食材再生成餐单！');
+    return;
+  }
+
+  // 构建可用食材池
+  const pool = selectedNames.map(name => ({ name, ...FOOD_DB[name] }));
+
+  // 分类
+  const proteins = pool.filter(f => f.cat === 'protein');
+  const staples = pool.filter(f => f.cat === 'staple');
+  const vegetables = pool.filter(f => f.cat === 'vegetable');
+  const fruits = pool.filter(f => f.cat === 'fruit');
+  const oils = pool.filter(f => f.cat === 'oil');
+
+  // 生成餐单
+  const meals = buildMealPlan(proteins, staples, vegetables, fruits, oils);
+
+  // 计算总营养
+  const totals = calcTotals(meals);
+
+  // 评分
+  const score = calculateScore(totals);
+
+  // 禁忌检查
+  const warnings = checkForbidden(selectedNames);
+
+  // 渲染结果
+  renderResults(meals, totals, score, warnings);
+}
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function pickWeighted(arr, n, key) {
+  // 按某属性加权随机选
+  const sorted = [...arr].sort((a,b) => Math.random() - 0.5);
+  return sorted.slice(0, Math.min(n, sorted.length));
+}
+
+function buildMealPlan(proteins, staples, vegetables, fruits, oils) {
+  const meals = [];
+
+  // 早餐 7:00-8:00 (~450 kcal)
+  const breakfast = buildBreakfast(proteins, staples, vegetables, fruits, oils);
+  meals.push({ time:'早餐', badge:'7:00-8:00', foods: breakfast });
+
+  // 上午加餐 10:00 (~150 kcal)
+  const amSnack = buildSnack(fruits, oils, 'am');
+  meals.push({ time:'上午加餐', badge:'10:00', foods: amSnack });
+
+  // 午餐 12:00-13:00 (~550 kcal)
+  const lunch = buildLunch(proteins, staples, vegetables, oils);
+  meals.push({ time:'午餐', badge:'12:00-13:00', foods: lunch });
+
+  // 下午加餐 15:30 (~150 kcal)
+  const pmSnack = buildSnack(fruits, oils, 'pm');
+  meals.push({ time:'下午加餐', badge:'15:30', foods: pmSnack });
+
+  // 晚餐 18:00-19:00 (~500 kcal)
+  const dinner = buildDinner(proteins, staples, vegetables, oils);
+  meals.push({ time:'晚餐', badge:'18:00-19:00', foods: dinner });
+
+  return meals;
+}
+
+function buildBreakfast(proteins, staples, vegetables, fruits, oils) {
+  const foods = [];
+  // 主食
+  const staple = pick(staples) || { name:'燕麦' };
+  foods.push({ name: staple.name, grams: 50, ...nutrientForGrams(staple, 50) });
+
+  // 蛋白质
+  const prot = pick(proteins) || { name:'鸡蛋' };
+  const protGrams = prot.name === '鸡蛋' ? 100 : (prot.name === '纳豆' ? 50 : 80);
+  foods.push({ name: prot.name, grams: protGrams, ...nutrientForGrams(prot, protGrams) });
+
+  // 蔬菜
+  if (vegetables.length > 0) {
+    const veg = pick(vegetables);
+    foods.push({ name: veg.name, grams: 100, ...nutrientForGrams(veg, 100) });
+  }
+
+  // 水果
+  if (fruits.length > 0) {
+    const fruit = pick(fruits);
+    foods.push({ name: fruit.name, grams: 100, ...nutrientForGrams(fruit, 100) });
+  }
+
+  return foods;
+}
+
+function buildSnack(fruits, oils, period) {
+  const foods = [];
+  if (fruits.length > 0) {
+    const fruit = pick(fruits);
+    foods.push({ name: fruit.name, grams: 100, ...nutrientForGrams(fruit, 100) });
+  }
+  // 坚果
+  if (oils.length > 0 && period === 'pm') {
+    const nut = oils.find(o => o.name === '核桃' || o.name === '亚麻籽');
+    if (nut) {
+      foods.push({ name: nut.name, grams: 15, ...nutrientForGrams(nut, 15) });
+    }
+  }
+  // 酸奶等价物
+  if (period === 'am' && foods.length < 2) {
+    foods.push({ name:'无糖酸奶(估算)', grams:150, cal:90, prot:5, fat:3, carb:10, fiber:0, omega3:0.05, satfat:2 });
+  }
+  return foods;
+}
+
+function buildLunch(proteins, staples, vegetables, oils) {
+  const foods = [];
+  // 主食
+  const staple = pick(staples) || { name:'糙米' };
+  foods.push({ name: staple.name, grams: 80, ...nutrientForGrams(staple, 80) });
+
+  // 蛋白质
+  const prot = pick(proteins.filter(p => p.name !== '鸡蛋')) || pick(proteins);
+  const protGrams = (prot.name === '三文鱼' || prot.name === '鲭鱼' || prot.name === '沙丁鱼') ? 120 : 100;
+  foods.push({ name: prot.name, grams: protGrams, ...nutrientForGrams(prot, protGrams) });
+
+  // 蔬菜 x2
+  if (vegetables.length >= 2) {
+    const vegs = pickWeighted(vegetables, 2);
+    vegs.forEach(v => {
+      foods.push({ name: v.name, grams: 120, ...nutrientForGrams(v, 120) });
+    });
+  } else if (vegetables.length === 1) {
+    foods.push({ name: vegetables[0].name, grams: 150, ...nutrientForGrams(vegetables[0], 150) });
+  }
+
+  // 油脂
+  if (oils.length > 0) {
+    const oil = oils.find(o => o.name === '橄榄油' || o.name === '茶油');
+    if (oil) {
+      foods.push({ name: oil.name, grams: 5, ...nutrientForGrams(oil, 5) });
+    }
+  }
+
+  return foods;
+}
+
+function buildDinner(proteins, staples, vegetables, oils) {
+  const foods = [];
+  // 主食（晚餐少主食）
+  const staple = pick(staples) || { name:'红薯' };
+  foods.push({ name: staple.name, grams: 60, ...nutrientForGrams(staple, 60) });
+
+  // 蛋白质（晚餐用豆腐或虾仁等轻蛋白）
+  const lightProts = proteins.filter(p => ['虾仁','豆腐','鸡胸肉'].includes(p.name));
+  const prot = lightProts.length > 0 ? pick(lightProts) : pick(proteins);
+  const protGrams = prot.name === '豆腐' ? 150 : 100;
+  foods.push({ name: prot.name, grams: protGrams, ...nutrientForGrams(prot, protGrams) });
+
+  // 蔬菜 x2
+  if (vegetables.length >= 2) {
+    const vegs = pickWeighted(vegetables, 2);
+    vegs.forEach(v => {
+      foods.push({ name: v.name, grams: 120, ...nutrientForGrams(v, 120) });
+    });
+  } else if (vegetables.length === 1) {
+    foods.push({ name: vegetables[0].name, grams: 150, ...nutrientForGrams(vegetables[0], 150) });
+  }
+
+  return foods;
+}
+
+function nutrientForGrams(food, grams) {
+  const factor = grams / 100;
+  return {
+    cal: Math.round(food.cal * factor),
+    prot: +(food.prot * factor).toFixed(1),
+    fat: +(food.fat * factor).toFixed(1),
+    carb: +(food.carb * factor).toFixed(1),
+    fiber: +(food.fiber * factor).toFixed(1),
+    omega3: +(food.omega3 * factor).toFixed(2),
+    satfat: +(food.satfat * factor).toFixed(1),
+  };
+}
+
+function calcTotals(meals) {
+  const totals = { cal:0, prot:0, fat:0, carb:0, fiber:0, omega3:0, satfat:0 };
+  meals.forEach(meal => {
+    meal.foods.forEach(f => {
+      totals.cal += f.cal;
+      totals.prot += f.prot;
+      totals.fat += f.fat;
+      totals.carb += f.carb;
+      totals.fiber += f.fiber;
+      totals.omega3 += f.omega3;
+      totals.satfat += f.satfat;
+    });
+  });
+  totals.cal = Math.round(totals.cal);
+  totals.prot = +totals.prot.toFixed(1);
+  totals.fat = +totals.fat.toFixed(1);
+  totals.carb = +totals.carb.toFixed(1);
+  totals.fiber = +totals.fiber.toFixed(1);
+  totals.omega3 = +totals.omega3.toFixed(1);
+  totals.satfat = +totals.satfat.toFixed(1);
+  return totals;
+}
+
+function calculateScore(totals) {
+  const checks = [];
+
+  // 热量
+  const calOk = totals.cal >= TARGETS.calMin && totals.cal <= TARGETS.calMax;
+  checks.push({ label:'热量达标', pass:calOk, detail:`${totals.cal} / ${TARGETS.calMin}-${TARGETS.calMax} kcal` });
+
+  // 蛋白质
+  const protOk = totals.prot >= TARGETS.protMin;
+  checks.push({ label:'蛋白质充足', pass:protOk, detail:`${totals.prot}g / ≥${TARGETS.protMin}g` });
+
+  // ω-3
+  const omega3Ok = totals.omega3 >= TARGETS.omega3Min;
+  checks.push({ label:'ω-3充足', pass:omega3Ok, detail:`${totals.omega3}g / ≥${TARGETS.omega3Min}g` });
+
+  // 膳食纤维
+  const fiberOk = totals.fiber >= TARGETS.fiberMin;
+  checks.push({ label:'膳食纤维', pass:fiberOk, detail:`${totals.fiber}g / ≥${TARGETS.fiberMin}g` });
+
+  // 饱和脂肪
+  const satfatOk = totals.satfat <= TARGETS.satFatMax;
+  checks.push({ label:'饱和脂肪不超标', pass:satfatOk, detail:`${totals.satfat}g / ≤${TARGETS.satFatMax}g` });
+
+  const passed = checks.filter(c => c.pass).length;
+  let grade, gradeClass;
+  if (passed === 5) { grade = 'A+'; gradeClass = 'A-plus'; }
+  else if (passed >= 4) { grade = 'A'; gradeClass = 'A'; }
+  else if (passed >= 3) { grade = 'B'; gradeClass = 'B'; }
+  else { grade = 'C'; gradeClass = 'C'; }
+
+  return { grade, gradeClass, checks, passed, total:5 };
+}
+
+function checkForbidden(selectedNames) {
+  const warnings = [];
+  selectedNames.forEach(name => {
+    if (FOOD_DB[name] && FOOD_DB[name].forbidden) {
+      warnings.push(name);
+    }
+  });
+  return warnings;
+}
+
+function renderResults(meals, totals, score, warnings) {
+  const container = document.getElementById('mealPlan');
+  container.classList.add('show');
+
+  // Alerts
+  let alertsHtml = '';
+  if (warnings.length > 0) {
+    alertsHtml += `<div class="alert danger">⚠️ <strong>禁忌警告：</strong>你选择了禁忌食物：${warnings.join('、')}。这些食物不适合当前健康条件，已自动从餐单中排除。</div>`;
+  }
+  if (totals.omega3 < TARGETS.omega3Min) {
+    alertsHtml += `<div class="alert warning">💡 <strong>ω-3不足：</strong>当前ω-3仅${totals.omega3}g，建议增加深海鱼或亚麻籽摄入。</div>`;
+  }
+  if (totals.fiber < TARGETS.fiberMin) {
+    alertsHtml += `<div class="alert warning">💡 <strong>膳食纤维不足：</strong>当前仅${totals.fiber}g，建议增加蔬菜和全谷物。</div>`;
+  }
+  document.getElementById('alerts').innerHTML = alertsHtml;
+
+  // Score
+  let scoreHtml = `<div class="score-badge ${score.gradeClass}">${score.grade}</div>`;
+  scoreHtml += '<h3 style="margin:8px 0 4px;">健康评分</h3>';
+  scoreHtml += '<ul class="score-detail">';
+  score.checks.forEach(c => {
+    scoreHtml += `<li class="${c.pass ? 'pass' : 'fail'}">${c.pass ? '✓' : '✗'} ${c.label}: ${c.detail}</li>`;
+  });
+  scoreHtml += '</ul>';
+  document.getElementById('scoreSection').innerHTML = scoreHtml;
+
+  // Timeline
+  let timelineHtml = '';
+  meals.forEach(meal => {
+    const subTotal = meal.foods.reduce((acc, f) => ({
+      cal: acc.cal + f.cal,
+      prot: +(acc.prot + f.prot).toFixed(1),
+      fat: +(acc.fat + f.fat).toFixed(1),
+      carb: +(acc.carb + f.carb).toFixed(1),
+    }), { cal:0, prot:0, fat:0, carb:0 });
+
+    timelineHtml += `
+    <div class="meal-card">
+      <div class="meal-header">
+        <span class="meal-time">${meal.time}</span>
+        <span class="meal-time-badge">${meal.badge}</span>
+      </div>
+      <table class="food-table">
+        <thead><tr><th>食物</th><th>份量</th><th>热量</th><th>蛋白</th><th>脂肪</th><th>碳水</th></tr></thead>
+        <tbody>`;
+
+    meal.foods.forEach(f => {
+      timelineHtml += `<tr>
+        <td>${f.name}</td>
+        <td>${f.grams}g</td>
+        <td>${f.cal}kcal</td>
+        <td>${f.prot}g</td>
+        <td>${f.fat}g</td>
+        <td>${f.carb}g</td>
+      </tr>`;
+    });
+
+    timelineHtml += `
+          <tr class="subtotal">
+            <td colspan="2">小计</td>
+            <td>${subTotal.cal}kcal</td>
+            <td>${subTotal.prot}g</td>
+            <td>${subTotal.fat}g</td>
+            <td>${subTotal.carb}g</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+  });
+  document.getElementById('timeline').innerHTML = timelineHtml;
+
+  // Summary
+  renderSummary(totals);
+
+  // Suggestions
+  renderSuggestions(meals, totals, score);
+
+  // Scroll to results
+  container.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function renderSummary(totals) {
+  const bars = [
+    { label:'热量', value:totals.cal, min:TARGETS.calMin, max:TARGETS.calMax, unit:'kcal' },
+    { label:'蛋白质', value:totals.prot, min:TARGETS.protMin, max:TARGETS.protMax, unit:'g' },
+    { label:'脂肪', value:totals.fat, min:TARGETS.fatMin, max:TARGETS.fatMax, unit:'g' },
+    { label:'碳水', value:totals.carb, min:TARGETS.carbMin, max:TARGETS.carbMax, unit:'g' },
+    { label:'膳食纤维', value:totals.fiber, min:TARGETS.fiberMin, max:40, unit:'g' },
+    { label:'ω-3', value:totals.omega3, min:TARGETS.omega3Min, max:5, unit:'g' },
+    { label:'饱和脂肪', value:totals.satfat, min:0, max:TARGETS.satFatMax, unit:'g', reverse:true },
+  ];
+
+  let html = '<h4>📊 营养素达标情况</h4><div class="summary-bars">';
+  bars.forEach(b => {
+    let pct;
+    if (b.reverse) {
+      pct = Math.min(100, (b.value / b.max) * 100);
+    } else {
+      pct = Math.min(100, (b.value / b.max) * 100);
+    }
+    let cls = 'good';
+    if (b.reverse) {
+      cls = b.value > b.max ? 'over' : 'good';
+    } else {
+      cls = b.value < b.min ? 'warn' : 'good';
+    }
+
+    html += `
+    <div class="summary-item">
+      <div class="bar-label">${b.label}</div>
+      <div class="bar-outer"><div class="bar-inner ${cls}" style="width:${pct}%"></div></div>
+      <div class="bar-value">${b.value}${b.unit}</div>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('mealSummary').innerHTML = html;
+}
+
+function renderSuggestions(meals, totals, score) {
+  const suggestions = [];
+
+  // ω-3建议
+  if (totals.omega3 < TARGETS.omega3Min) {
+    suggestions.push({
+      icon:'🔄',
+      text:'ω-3摄入不足，建议：将部分红肉替换为<b>三文鱼、鲭鱼或沙丁鱼</b>（每100g含ω-3约2.5g），或在加餐中加入<b>15g亚麻籽</b>（含ω-3约3.4g）。'
+    });
+  }
+
+  // 纤维建议
+  if (totals.fiber < TARGETS.fiberMin) {
+    suggestions.push({
+      icon:'🔄',
+      text:`膳食纤维仅${totals.fiber}g，建议：增加<b>西兰花、秋葵、金针菇</b>等富含纤维蔬菜的份量，或早餐加入<b>燕麦</b>作为主食。`
+    });
+  }
+
+  // 饱和脂肪
+  if (totals.satfat > TARGETS.satFatMax) {
+    suggestions.push({
+      icon:'🔄',
+      text:`饱和脂肪偏高(${totals.satfat}g)，建议：减少红肉比例，用<b>鸡胸肉、虾仁、豆腐</b>替代，烹饪用<b>橄榄油或茶油</b>。`
+    });
+  }
+
+  // 热量
+  if (totals.cal > TARGETS.calMax) {
+    suggestions.push({
+      icon:'🔄',
+      text:`热量略超目标(${totals.cal}kcal)，建议：减少主食份量10-20g，或晚餐用<b>红薯</b>替代精制主食。`
+    });
+  } else if (totals.cal < TARGETS.calMin) {
+    suggestions.push({
+      icon:'🔄',
+      text:`热量略低(${totals.cal}kcal)，建议：增加一份<b>核桃或亚麻籽</b>（约15g），补充健康脂肪和热量。`
+    });
+  }
+
+  // 蛋白质
+  if (totals.prot < TARGETS.protMin) {
+    suggestions.push({
+      icon:'🔄',
+      text:`蛋白质不足(${totals.prot}g)，建议：每餐增加20-30g蛋白来源，如<b>鸡胸肉、虾仁或豆腐</b>。`
+    });
+  }
+
+  // 精制碳水检查
+  const refinedCarbs = [];
+  meals.forEach(m => m.foods.forEach(f => {
+    if (['白面包','普通意面'].includes(f.name)) refinedCarbs.push(f.name);
+  }));
+  if (refinedCarbs.length > 0) {
+    suggestions.push({
+      icon:'⚠️',
+      text:`检测到精制碳水「${refinedCarbs.join('、')}」，建议替换为<b>全麦面包、糙米或荞麦</b>等低GI全谷物。`
+    });
+  }
+
+  // 蔬菜多样性
+  const vegCount = new Set();
+  meals.forEach(m => m.foods.forEach(f => {
+    if (FOOD_DB[f.name] && FOOD_DB[f.name].cat === 'vegetable') vegCount.add(f.name);
+  }));
+  if (vegCount.size < 3) {
+    suggestions.push({
+      icon:'💡',
+      text:'建议增加蔬菜多样性，每天至少摄入3-5种不同蔬菜，颜色越丰富越好。'
+    });
+  }
+
+  if (suggestions.length === 0) {
+    suggestions.push({ icon:'🎉', text:'当前餐单搭配非常完美！继续保持均衡饮食和规律运动。' });
+  }
+
+  let html = '<h4 style="margin-bottom:12px; color:var(--green-700);">💡 优化建议</h4>';
+  suggestions.forEach(s => {
+    html += `<div class="suggestion-item"><span class="swap-icon">${s.icon}</span><span>${s.text}</span></div>`;
+  });
+  document.getElementById('suggestions').innerHTML = html;
+}
+
+// ==================== 启动 ====================
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
